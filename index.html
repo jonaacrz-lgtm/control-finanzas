@@ -653,9 +653,9 @@
           <div class="flex items-center -space-x-1">
             <div class="w-4 h-4 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[9px] font-bold shadow-sm">F</div>
             <div class="w-4 h-4 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center text-[9px] font-bold shadow-sm">J</div>
-            <span class="ml-2 text-on-surface-variant">Ciclo al 24 Nov</span>
+            <span class="ml-2 text-on-surface-variant" id="presupuestosCicloLabel">Ciclo al 24 Dic</span>
           </div>
-          <span class="text-secondary font-medium font-mono text-[10px]">11 categorías activas</span>
+          <span class="text-secondary font-medium font-mono text-[10px]" id="presupuestosCountLabel">12 categorías activas</span>
         </div>
       </section>
 
@@ -684,7 +684,7 @@
       <section class="flex flex-col gap-2">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-xs font-semibold text-on-surface uppercase tracking-wider">Categorías de Gasto</h2>
-          <span class="text-[11px] text-on-surface-variant font-mono">11 sobres</span>
+          <span class="text-[11px] text-on-surface-variant font-mono" id="presupuestosSobresLabel">12 sobres</span>
         </div>
         <div id="budgetCategoryCards" class="space-y-2">
           <!-- Renderizado dinámicamente con desglose Débito vs Crédito -->
@@ -1736,11 +1736,13 @@
       const pgBadge = document.getElementById('pagosMesBadge');
       const c3Lbl = document.getElementById('card-3-pay-label');
       const c4Lbl = document.getElementById('card-4-pay-label');
+      const cicloLbl = document.getElementById('presupuestosCicloLabel');
       if (pBadge) pBadge.innerText = infoMes.nombre;
       if (iBadge) iBadge.innerText = infoMes.nombre;
       if (pgBadge) pgBadge.innerText = infoMes.nombre.split(' ')[0];
       if (c3Lbl) c3Lbl.innerText = labelPago24;
       if (c4Lbl) c4Lbl.innerText = labelPago24;
+      if (cicloLbl) cicloLbl.innerText = `Ciclo al 24 ${mesesCortos[mesPagoIdx]}`;
 
       let INGRESOS_TEMP_MES_LOCAL = JSON.parse(localStorage.getItem(`cc_ingresos_temp_${infoMes.key}`) || '[]');
       window.INGRESOS_TEMP_MES = Array.isArray(INGRESOS_TEMP_MES_LOCAL) ? INGRESOS_TEMP_MES_LOCAL : [];
@@ -2408,7 +2410,7 @@
               </div>
               <div class="flex flex-col items-end shrink-0">
                 <span class="text-xs font-bold text-on-surface font-mono">${formatCRC(gastado)}</span>
-                <span class="text-[10px] text-on-surface-variant font-mono">de ${formatCRC(cat.limite)}</span>
+                <span class="text-[11px] text-primary/90 font-semibold font-mono">de ${formatCRC(cat.limite)}</span>
               </div>
             </div>
             <div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden mt-0.5">
@@ -3375,11 +3377,15 @@
           if (data.configMes) {
             const mesK = data.configMes.mesKey || obtenerInfoMesActual().key;
             if (Array.isArray(data.configMes.presupuestos) && data.configMes.presupuestos.length > 0) {
-              data.configMes.presupuestos.forEach(remoteCat => {
-                const target = CATEGORIAS_CONFIG.find(c => c.key === remoteCat.key);
-                if (target) target.limite = Number(remoteCat.limite) || 0;
-              });
-              localStorage.setItem('cc_categorias_config', JSON.stringify(CATEGORIAS_CONFIG));
+              const tieneMontosRemotos = data.configMes.presupuestos.some(r => (Number(r.limite) || 0) > 0);
+              const tieneMontosLocales = CATEGORIAS_CONFIG.some(c => (Number(c.limite) || 0) > 0);
+              if (tieneMontosRemotos || !tieneMontosLocales) {
+                data.configMes.presupuestos.forEach(remoteCat => {
+                  const target = CATEGORIAS_CONFIG.find(c => c.key === remoteCat.key);
+                  if (target) target.limite = Number(remoteCat.limite) || 0;
+                });
+                localStorage.setItem('cc_categorias_config', JSON.stringify(CATEGORIAS_CONFIG));
+              }
             }
             if (Array.isArray(data.configMes.salarios) && data.configMes.salarios.length > 0) {
               SALARIOS_MES = data.configMes.salarios;
