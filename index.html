@@ -1356,6 +1356,20 @@
         </button>
       </div>
 
+      <!-- Cuenta / Tarjeta -->
+      <div class="flex items-center justify-between gap-2 shrink-0 bg-surface-container-low rounded-xl px-3 py-2 border border-outline-variant/30">
+        <span class="text-[11px] font-semibold text-on-surface-variant">Cuenta / Tarjeta:</span>
+        <select id="editTxCuentaSelect" class="bg-transparent text-xs font-bold text-primary focus:outline-none text-right">
+          <option value="BAC JONA" class="bg-surface-container">BAC JONA</option>
+          <option value="BAC FIIO" class="bg-surface-container">BAC FIIO</option>
+          <option value="DAVI JONA" class="bg-surface-container">DAVI JONA</option>
+          <option value="WINK JONA" class="bg-surface-container">WINK JONA</option>
+          <option value="BN JONA" class="bg-surface-container">BN JONA</option>
+          <option value="VISA BAC" class="bg-surface-container">VISA BAC</option>
+          <option value="AMEX BAC" class="bg-surface-container">AMEX BAC</option>
+        </select>
+      </div>
+
       <!-- Grid de Categorías a Elegir -->
       <div class="flex flex-col gap-1 flex-1 overflow-y-auto pr-1" id="editCatGridWrapper">
         <span class="text-[11px] font-semibold text-on-surface uppercase tracking-wider block mb-1">Selecciona la nueva categoría:</span>
@@ -2539,6 +2553,11 @@
       const catActualObj = DEFAULT_CATEGORIAS.find(c => c.key === tx.categoria) || { emoji: tx.accion === 'INGRESO' ? '💰' : '🏷️', nombre: tx.categoria || tx.accion };
       document.getElementById('editCatTxActual').innerText = `${catActualObj.emoji} ${catActualObj.nombre}`;
 
+      const ctaSelect = document.getElementById('editTxCuentaSelect');
+      if (ctaSelect && tx.cuentaTarjeta) {
+        ctaSelect.value = tx.cuentaTarjeta;
+      }
+
       seleccionarAccionParaEditar(accionSeleccionadaEdicion);
 
       const grid = document.getElementById('editCatOptionsGrid');
@@ -2589,13 +2608,14 @@
 
       const catVieja = tx.categoria;
       const accionVieja = tx.accion || 'GASTO';
+      const cuentaVieja = tx.cuentaTarjeta || '';
       const accionNueva = accionSeleccionadaEdicion;
       const catNueva = accionNueva === 'INGRESO' ? 'INGRESO' : categoriaSeleccionadaEdicion;
+      const ctaSelect = document.getElementById('editTxCuentaSelect');
+      const cuentaNueva = (ctaSelect && ctaSelect.value) ? ctaSelect.value : cuentaVieja;
 
-      if (catVieja !== catNueva || accionVieja !== accionNueva) {
+      if (catVieja !== catNueva || accionVieja !== accionNueva || cuentaVieja !== cuentaNueva) {
         const monto = Number(tx.monto) || 0;
-        const cta = tx.cuentaTarjeta;
-        const esCredito = cta && (cta.includes('VISA') || cta.includes('AMEX'));
 
         // Actualizar gastosPorCategoria
         if (accionVieja === 'GASTO' && catVieja && estadoApp.gastosPorCategoria[catVieja] !== undefined) {
@@ -2605,25 +2625,42 @@
           estadoApp.gastosPorCategoria[catNueva] = (estadoApp.gastosPorCategoria[catNueva] || 0) + monto;
         }
 
-        // Si cambió entre GASTO <-> INGRESO, ajustar saldo local de la cuenta (2x monto)
-        if (accionVieja !== accionNueva && cta) {
-          if (esCredito) {
-            if (accionNueva === 'INGRESO') estadoApp.saldosBruto[cta] = Math.max(0, (estadoApp.saldosBruto[cta] || 0) - (monto * 2));
-            else estadoApp.saldosBruto[cta] = (estadoApp.saldosBruto[cta] || 0) + (monto * 2);
-          } else {
-            if (accionNueva === 'INGRESO') estadoApp.saldosBruto[cta] = (estadoApp.saldosBruto[cta] || 0) + (monto * 2);
-            else estadoApp.saldosBruto[cta] = Math.max(0, (estadoApp.saldosBruto[cta] || 0) - (monto * 2));
+        // Si cambió cuenta o acción, revertir efecto en cuentaVieja y aplicar en cuentaNueva
+        if ((accionVieja !== accionNueva || cuentaVieja !== cuentaNueva) && monto > 0) {
+          const revEsCred = cuentaVieja.includes('VISA') || cuentaVieja.includes('AMEX');
+          if (cuentaVieja && estadoApp.saldosBruto[cuentaVieja] !== null && estadoApp.saldosBruto[cuentaVieja] !== undefined) {
+            if (revEsCred) {
+              estadoApp.saldosBruto[cuentaVieja] = accionVieja === 'GASTO'
+                ? Math.max(0, estadoApp.saldosBruto[cuentaVieja] - monto)
+                : estadoApp.saldosBruto[cuentaVieja] + monto;
+            } else {
+              estadoApp.saldosBruto[cuentaVieja] = accionVieja === 'GASTO'
+                ? estadoApp.saldosBruto[cuentaVieja] + monto
+                : Math.max(0, estadoApp.saldosBruto[cuentaVieja] - monto);
+            }
+          }
+
+          const newEsCred = cuentaNueva.includes('VISA') || cuentaNueva.includes('AMEX');
+          if (cuentaNueva && estadoApp.saldosBruto[cuentaNueva] !== null && estadoApp.saldosBruto[cuentaNueva] !== undefined) {
+            if (newEsCred) {
+              estadoApp.saldosBruto[cuentaNueva] = accionNueva === 'GASTO'
+                ? estadoApp.saldosBruto[cuentaNueva] + monto
+                : Math.max(0, estadoApp.saldosBruto[cuentaNueva] - monto);
+            } else {
+              estadoApp.saldosBruto[cuentaNueva] = accionNueva === 'GASTO'
+                ? Math.max(0, estadoApp.saldosBruto[cuentaNueva] - monto)
+                : estadoApp.saldosBruto[cuentaNueva] + monto;
+            }
           }
         }
 
         tx.accion = accionNueva;
         tx.categoria = catNueva;
+        tx.cuentaTarjeta = cuentaNueva;
+        tx.tipoCuenta = (cuentaNueva.includes('VISA') || cuentaNueva.includes('AMEX')) ? 'CREDITO' : 'DEBITO';
         actualizarUI();
 
-        const catObjNueva = DEFAULT_CATEGORIAS.find(c => c.key === catNueva) || { nombre: catNueva };
-        showToast(accionVieja !== accionNueva
-          ? `✅ Movido a ${accionNueva} (${formatCRC(monto)})`
-          : `✅ Categoría cambiada a ${catObjNueva.nombre}`);
+        showToast('✅ Movimiento actualizado');
 
         // Enviar actualización a Google Apps Script
         if (scriptUrl) {
@@ -2637,7 +2674,8 @@
                 fechaHora: tx.fechaHora || tx.fecha,
                 detalle: tx.detalle,
                 monto: tx.monto,
-                cuentaTarjeta: tx.cuentaTarjeta,
+                cuentaTarjeta: cuentaVieja,
+                nuevaCuenta: cuentaNueva,
                 categoriaAnterior: catVieja,
                 nuevaCategoria: catNueva,
                 nuevaAccion: accionNueva
